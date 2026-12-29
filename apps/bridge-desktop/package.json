@@ -1,0 +1,47 @@
+{
+  "name": "live-link-bridge-desktop",
+  "version": "0.1.1",
+  "private": true,
+  "description": "LIVE LINK V4 background Bridge for TikFinity Desktop",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win nsis --x64"
+  },
+  "dependencies": {
+    "ws": "8.18.3"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.livelinkv4.bridge",
+    "productName": "LIVE LINK Bridge",
+    "asar": true,
+    "files": [
+      "main.cjs",
+      "worker.cjs",
+      "package.json",
+      "node_modules/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "LIVE-LINK-Bridge-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  }
+}
