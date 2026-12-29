@@ -1,0 +1,46 @@
+name: Build Windows Bridge
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "apps/bridge-desktop/**"
+      - ".github/workflows/build-windows.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/bridge-desktop/package.json
+      - name: Install dependencies
+        working-directory: apps/bridge-desktop
+        run: npm install
+      - name: Build Windows x64 installer
+        working-directory: apps/bridge-desktop
+        run: npm run build:win
+      - name: Generate SHA-256 checksum
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem "apps/bridge-desktop/dist" -File
+          foreach ($file in $files) {
+            $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($file.Name)" | Out-File -Append -Encoding ascii "apps/bridge-desktop/dist/SHA256SUMS.txt"
+          }
+      - name: Upload unsigned build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LIVE-LINK-Bridge-Windows-x64-unsigned
+          path: apps/bridge-desktop/dist/*
+          if-no-files-found: error
+          retention-days: 14
