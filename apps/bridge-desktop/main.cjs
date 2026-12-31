@@ -5,7 +5,7 @@ const path = require("node:path");
 const { URL } = require("node:url");
 
 const PORT = 47821;
-const ALLOWED = new Set(["https://live-link-v4-ko-7c7c.vercel.app", "http://localhost:5173", "http://127.0.0.1:5173"]);
+const ALLOWED = new Set(["https://live-link-v4.vercel.app", "https://live-link-v4-ko-7c7c.vercel.app", "http://localhost:5173", "http://127.0.0.1:5173"]);
 let tray, worker, state = { running:false, tikfinity:"offline", backend:"offline", events:0, gifts:0, lastEvent:null, message:"ยังไม่ได้เชื่อมต่อ" };
 let quitting = false;
 const configPath = () => path.join(app.getPath("userData"), "bridge-token.bin");
@@ -19,13 +19,16 @@ function loadToken() {
 function startWorker(token) {
   if (worker) worker.kill();
   state = { ...state, running:true, tikfinity:"connecting", backend:"connecting", message:"กำลังเริ่ม Bridge" };
-  worker = utilityProcess.fork(path.join(__dirname, "worker.cjs"), [], { serviceName:"LIVE LINK Bridge" });
-  worker.on("message", msg => {
+  const current = utilityProcess.fork(path.join(__dirname, "worker.cjs"), [], { serviceName:"LIVE LINK Bridge" });
+  worker = current;
+  // A replaced worker exits after its successor starts; ignore anything it still reports.
+  current.on("message", msg => {
+    if (worker !== current) return;
     if (msg?.type === "status") state = { ...state, ...msg.value };
     if (msg?.type === "event") { state.events++; if (msg.value?.event_type === "gift") state.gifts += Number(msg.value.payload?.count || 1); state.lastEvent = msg.value; }
   });
-  worker.on("exit", () => { worker = null; state = { ...state, running:false, tikfinity:"offline", backend:"offline", message:"Bridge หยุดทำงาน" }; });
-  worker.postMessage({ type:"start", token, apiBase:"https://rljvemtnnzbplsnprlqy.supabase.co/functions/v1/api/api/v1/bridge", tikfinityUrl:"ws://127.0.0.1:21213/" });
+  current.on("exit", () => { if (worker !== current) return; worker = null; state = { ...state, running:false, tikfinity:"offline", backend:"offline", message:"Bridge หยุดทำงาน" }; });
+  current.postMessage({ type:"start", token, apiBase:"https://rljvemtnnzbplsnprlqy.supabase.co/functions/v1/api/api/v1/bridge", tikfinityUrl:"ws://127.0.0.1:21213/" });
 }
 function stopWorker() {
   if (worker) { worker.kill(); worker = null; }

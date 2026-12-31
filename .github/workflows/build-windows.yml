@@ -2,6 +2,11 @@ name: Build Windows Bridge
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish the installer as a public GitHub release"
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -82,3 +87,34 @@ jobs:
           path: signed/**
           if-no-files-found: error
           retention-days: 30
+
+  release:
+    needs: build
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Download installer
+        uses: actions/download-artifact@v4
+        with:
+          path: download
+      - name: Prepare release files
+        run: |
+          mkdir -p files
+          signed=$(find download -path '*SIGNED*' -name '*.exe' -type f | head -n 1)
+          exe=${signed:-$(find download -name '*.exe' -type f | head -n 1)}
+          test -n "$exe"
+          version=$(jq -r .version apps/bridge-desktop/package.json)
+          cp "$exe" "files/LIVE-LINK-Bridge-Setup-$version.exe"
+          (cd files && sha256sum "LIVE-LINK-Bridge-Setup-$version.exe" > "LIVE-LINK-Bridge-Setup-$version.exe.sha256")
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "bridge-v$VERSION" files/* --target "$GITHUB_SHA" --title "LIVE LINK Bridge v$VERSION" \
+            --notes "Windows x64 test release. Requires TikFinity Desktop on the same computer. Windows may show a SmartScreen warning if the installer is not signed."
